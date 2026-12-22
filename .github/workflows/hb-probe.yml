@@ -1,0 +1,25 @@
+name: Heartbeat probe
+
+on:
+  schedule:
+    # каждые 15 минут; минимальный шаг cron в GitHub — 5 минут
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}   # кнопка «Run workflow» для ручной проверки
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run probe
+        env:
+          PROBE_CODE: gh
+          PROBE_TOKEN: ${{ secrets.PROBE_TOKEN }}
+          SERVER_URL: https://heartbeatmonitor.com.ru
+        run: python probe_once.py
