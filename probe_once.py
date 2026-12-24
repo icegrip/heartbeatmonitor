@@ -43,6 +43,40 @@ def _match(text, pattern, is_regex):
         return False
 
 
+
+def _json_path_value(text, path):
+    import json as _json
+    try:
+        data = _json.loads(text)
+    except Exception as e:
+        return None, f"ответ не JSON: {str(e)[:80]}"
+    cur = data
+    for part in [p for p in str(path).replace("[", ".").replace("]", "").split(".") if p != ""]:
+        if isinstance(cur, dict):
+            if part not in cur:
+                return None, f"в JSON нет поля «{path}»"
+            cur = cur[part]
+        elif isinstance(cur, list):
+            try:
+                cur = cur[int(part)]
+            except (ValueError, IndexError):
+                return None, f"в JSON нет элемента «{path}»"
+        else:
+            return None, f"в JSON нет поля «{path}»"
+    return cur, None
+
+
+def _json_ok(value, expected):
+    if expected is None or expected == "":
+        return value is not None
+    exp = str(expected).strip().lower()
+    if isinstance(value, bool):
+        return ("true" if value else "false") == exp or str(value).lower() == exp
+    if value is None:
+        return False
+    return str(value).strip().lower() == exp
+
+
 def run_check(item):
     started = time.monotonic()
     status_code = None
@@ -54,6 +88,15 @@ def run_check(item):
         body = raw.decode("utf-8", "replace")
         body_ok = _match(body, item.get("body_contains") or "",
                          bool(item.get("body_contains_is_regex")))
+        json_path = item.get("json_path")
+        if json_path:
+            val, why = _json_path_value(body, json_path)
+            if why:
+                body_ok = False
+                error = why
+            elif not _json_ok(val, item.get("json_expected")):
+                body_ok = False
+                error = f"поле «{json_path}» = {val!r}, ожидалось {item.get('json_expected')!r}"
         expected = int(item.get("expected_status") or 200)
         ok = status_code == expected and body_ok
         if not ok and status_code != expected:
