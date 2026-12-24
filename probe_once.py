@@ -101,7 +101,7 @@ def run_check(item):
         ok = status_code == expected and body_ok
         if not ok and status_code != expected:
             error = f"ожидался {expected}, получен {status_code}"
-        elif not ok:
+        elif not ok and not error:
             error = "в ответе нет ожидаемого текста"
     except urllib.error.HTTPError as e:
         status_code = e.code
